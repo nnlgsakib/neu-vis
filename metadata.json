@@ -1,0 +1,5 @@
+{
+  "name": "NeuralNet 3D Visualizer",
+  "description": "Interactive 3D visualization of a neural network processing handwriting input in real-time using WebGL.",
+  "requestFramePermissions": []
+}

@@ -1,0 +1,169 @@
+
+<div class="h-screen w-screen flex flex-col bg-slate-950 text-white overflow-hidden font-sans relative">
+  <!-- Header -->
+  <header class="h-14 bg-slate-900 border-b border-slate-800 flex items-center px-6 shadow-lg z-20 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="relative w-4 h-4">
+        <div class="absolute inset-0 rounded-full bg-cyan-500 animate-ping opacity-75"></div>
+        <div class="relative w-4 h-4 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-500 shadow-[0_0_10px_rgba(6,182,212,0.6)]"></div>
+      </div>
+      <div>
+        <h1 class="text-base font-bold tracking-widest text-white">NEURAL <span class="text-cyan-400">VIZ</span></h1>
+        <div class="text-[10px] leading-3 text-slate-500 font-mono">3D INTELLIGENCE</div>
+      </div>
+    </div>
+    
+    <!-- Stats Dashboard -->
+    <div class="ml-10 flex items-center gap-8 border-l border-slate-800 pl-6 h-full">
+        <div class="flex flex-col w-64 group cursor-help relative">
+            <div class="flex justify-between items-end mb-1">
+               <span class="text-[10px] uppercase text-slate-400 font-bold">Accuracy</span>
+               <span class="text-xs font-mono font-bold transition-colors duration-300" 
+                     [class.text-red-400]="trainingAccuracy() < 0.5"
+                     [class.text-yellow-400]="trainingAccuracy() >= 0.5 && trainingAccuracy() < 0.9"
+                     [class.text-emerald-400]="trainingAccuracy() >= 0.9">
+                     {{ trainingAccuracy() | percent:'1.1-1' }}
+               </span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+               <!-- Gradient based color coding requested -->
+               <div class="h-full transition-all duration-300 ease-out"
+                    [class.bg-red-500]="trainingAccuracy() < 0.5"
+                    [class.bg-yellow-400]="trainingAccuracy() >= 0.5 && trainingAccuracy() < 0.9"
+                    [class.bg-emerald-500]="trainingAccuracy() >= 0.9"
+                    [style.width.%]="trainingAccuracy() * 100"></div>
+            </div>
+        </div>
+
+        <div class="flex flex-col">
+           <span class="text-[10px] uppercase text-slate-500 font-bold">Loss</span>
+           <span class="text-xs font-mono text-pink-400">{{ trainingLoss() | number:'1.4-4' }}</span>
+        </div>
+        
+        <div class="flex flex-col">
+           <span class="text-[10px] uppercase text-slate-500 font-bold">Iterations</span>
+           <span class="text-xs font-mono text-cyan-400">{{ trainingSteps() | number }}</span>
+        </div>
+    </div>
+
+    <!-- Status -->
+    <div class="ml-auto hidden xl:flex items-center gap-2 mr-4">
+       @if (isAutoTraining) {
+         <span class="flex items-center gap-2 px-3 py-1 rounded-full bg-pink-900/50 border border-pink-500 text-[10px] text-pink-200 uppercase font-bold animate-pulse">
+            Training Active
+         </span>
+       }
+    </div>
+
+    <!-- Overlay Message -->
+    @if (statusMessage()) {
+        <div class="absolute top-20 left-1/2 transform -translate-x-1/2 px-6 py-2 bg-emerald-600/90 backdrop-blur text-white font-bold rounded-full shadow-lg z-50 animate-bounce">
+            {{ statusMessage() }}
+        </div>
+    }
+
+    <div class="flex items-center gap-3">
+      <button (click)="resetNetwork()" title="Reset Brain"
+              class="p-2 bg-slate-800 hover:bg-red-900/50 text-slate-400 hover:text-red-400 rounded border border-slate-700 transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+
+      <button (click)="toggleViewMode()" 
+              class="flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded border border-slate-700 transition-colors w-24 justify-center">
+         <span [class.text-cyan-400]="viewMode() === 'activations'">Signal</span>
+         <span class="text-slate-600">/</span>
+         <span [class.text-pink-400]="viewMode() === 'deltas'">Error</span>
+      </button>
+
+      <button (click)="toggleAutoTrain()" 
+              [class.bg-pink-900]="isAutoTraining"
+              [class.text-pink-200]="isAutoTraining"
+              class="flex items-center gap-2 px-4 py-1.5 bg-cyan-900 hover:bg-cyan-800 text-cyan-200 border border-cyan-700 text-xs font-bold rounded transition-all">
+         <span>{{ isAutoTraining ? '⏹ Stop' : '▶ Auto Train' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex overflow-hidden relative">
+    
+    <!-- Left Sidebar -->
+    <div class="w-80 p-4 flex flex-col gap-4 z-10 pointer-events-none h-full overflow-y-auto">
+      <div class="pointer-events-auto shadow-2xl">
+        <app-drawing-pad (imageChange)="onImageChange($event)" />
+      </div>
+      
+      <!-- Prediction Card -->
+      <div class="pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700/50 p-5 rounded-xl shadow-2xl relative overflow-hidden">
+        <div class="absolute inset-0 bg-gradient-to-br from-cyan-500/5 to-purple-500/5 pointer-events-none"></div>
+        
+        <div class="flex justify-between items-start mb-4">
+            <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Prediction</h4>
+            <div class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-400">
+                Conf: {{ (maxConfidence() * 100) | number:'1.0-0' }}%
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <div class="flex items-center justify-center w-24 h-24 bg-slate-800 rounded-lg border border-slate-700 shadow-inner overflow-hidden">
+                 <span class="text-5xl font-bold text-white relative z-10">
+                    {{ predictedLabel() }}
+                 </span>
+            </div>
+            <div class="flex-1 space-y-2">
+                <button (click)="showTeachPanel = !showTeachPanel" class="w-full py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded text-xs font-bold transition-colors shadow-lg shadow-emerald-900/50 border border-emerald-600">
+                    {{ showTeachPanel ? 'Close Teach Panel' : 'Incorrect? Teach Me!' }}
+                </button>
+                <button (click)="loadRandomSample()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded border border-slate-600">
+                    Test Random
+                </button>
+            </div>
+        </div>
+      </div>
+
+      <!-- Teach Panel -->
+      @if (showTeachPanel) {
+        <div class="pointer-events-auto bg-slate-800/95 backdrop-blur border border-slate-600 p-4 rounded-xl shadow-2xl animate-fade-in">
+            <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2">Teach the AI</h4>
+            <p class="text-[10px] text-slate-400 mb-3">Draw above, then click the correct label below to train.</p>
+            
+            <div class="grid grid-cols-2 gap-2 max-h-[200px] overflow-y-auto pr-1">
+                @for (label of nnService.labels(); track $index) {
+                    <div class="flex items-center gap-1">
+                        <input [value]="label" (input)="updateLabel($index, $event)" 
+                               class="w-12 bg-slate-900 border border-slate-700 rounded px-1 py-1 text-xs text-center focus:border-emerald-500 outline-none" 
+                               placeholder="Lbl" />
+                        <button (click)="trainOnDrawing($index)" 
+                                class="flex-1 bg-slate-700 hover:bg-emerald-600 hover:text-white text-slate-300 text-xs py-1 rounded transition-colors border border-slate-600">
+                            Train This
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-700">
+                <label class="flex items-center gap-2 cursor-pointer group">
+                    <div class="px-3 py-1.5 bg-slate-700 group-hover:bg-slate-600 rounded text-[10px] text-white transition-colors w-full text-center border border-slate-600">
+                        Upload Custom Dataset (JSON)
+                    </div>
+                    <input type="file" accept=".json" class="hidden" (change)="handleFileUpload($event)">
+                </label>
+            </div>
+        </div>
+      }
+    </div>
+
+    <!-- Center: 3D Visualization -->
+    <div class="absolute inset-0 z-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-slate-900 to-slate-950">
+      <app-network-viz [currentInput]="currentVizInput()" [viewMode]="viewMode()" />
+    </div>
+
+    <!-- Right Sidebar -->
+    <div class="absolute right-0 top-0 bottom-0 w-80 p-4 z-10 pointer-events-none flex flex-col justify-end">
+       <div class="pointer-events-auto h-full max-h-[600px]">
+         <app-stats-panel />
+       </div>
+    </div>
+
+  </main>
+</div>
